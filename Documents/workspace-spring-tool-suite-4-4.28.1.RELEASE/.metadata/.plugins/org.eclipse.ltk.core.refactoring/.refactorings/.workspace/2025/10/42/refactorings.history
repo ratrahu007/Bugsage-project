@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<session version="1.0">&#x0A;<refactoring comment="Delete resource &apos;genmillenauts&apos;" deleteContents="true" description="Delete resource &apos;genmillenauts&apos;" element1="/genmillenauts" flags="7" id="org.eclipse.ltk.core.refactoring.delete.resources" resources="1" stamp="1760526983171"/>&#x0A;<refactoring comment="Delete resource &apos;genmillenauts&apos;" deleteContents="true" description="Delete resource &apos;genmillenauts&apos;" element1="/genmillenauts" flags="7" id="org.eclipse.ltk.core.refactoring.delete.resources" resources="1" stamp="1760528648872"/>
+</session>

@@ -1,0 +1,78 @@
+package com.rahul.genmillenauts.aiservice.service;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+import com.google.cloud.vertexai.VertexAI;
+import com.google.cloud.vertexai.api.Content;
+import com.google.cloud.vertexai.api.GenerateContentResponse;
+import com.google.cloud.vertexai.api.Part;
+import com.google.cloud.vertexai.generativeai.GenerativeModel;
+import com.rahul.genmillenauts.aiservice.dto.ChatRequest;
+import com.rahul.genmillenauts.aiservice.dto.ChatResponse;
+import com.rahul.genmillenauts.aiservice.entity.ChatMessage;
+import com.rahul.genmillenauts.aiservice.repository.ChatMessageRepository;
+import com.rahul.genmillenauts.userservice.entity.User;
+import com.rahul.genmillenauts.userservice.repository.UserRepository;
+
+import lombok.RequiredArgsConstructor;
+
+@Service
+@RequiredArgsConstructor
+public class GenerativeAiService {
+
+    private static final Logger log = LoggerFactory.getLogger(GenerativeAiService.class);
+
+    private final ChatMessageRepository chatRepo;
+    private final UserRepository userRepo;
+
+    @Value("${gemini.model.name:gemini-pro}")
+    private String modelName;
+
+    public ChatResponse getBotReply(ChatRequest chatRequest, Long userId) {
+        log.info("Received chat request from userId: {}", userId);
+
+        User user = userRepo.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found with id: " + userId));
+
+        String userMessage = chatRequest.getMessage();
+
+        // Read environment variables
+        String projectId = System.getenv("GOOGLE_CLOUD_PROJECT");
+        String location = System.getenv("GOOGLE_CLOUD_LOCATION");
+
+        try (VertexAI vertexAI = new VertexAI(projectId, location)) {
+
+            GenerativeModel model = new GenerativeModel(modelName, vertexAI);
+
+            // Send user prompt
+            GenerateContentResponse response = model.generateContent(
+                    Content.newBuilder()
+                            .addParts(Part.newBuilder().setText(userMessage).build())
+                            .build()
+            );
+
+            String botReply = response.getCandidates(0)
+                    .getContent()
+                    .getParts(0)
+                    .getText();
+
+            // Save both user & bot messages
+            chatRepo.saveAll(List.of(
+                    new ChatMessage(null, user, userMessage, false, LocalDateTime.now()),
+                    new ChatMessage(null, user, botReply, true, LocalDateTime.now())
+            ));
+
+            return new ChatResponse(botReply);
+
+        } catch (Exception e) {
+            log.error("Error generating reply via Gemini VertexAI", e);
+            return new ChatResponse("Sorry, I’m having trouble right now. Please try again later.");
+        }
+    }
+}
